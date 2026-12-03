@@ -1,3 +1,4 @@
+
 // ==========================================================================
 // DỮ LIỆU LÝ THUYẾT & ACTIVE RECALL - TIẾNG ANH 1 (ENG0001 - ĐH TÂY BẮC)
 // ==========================================================================
@@ -14,6 +15,11 @@ const THEORY_DATA = [
             "Vocabulary: 6 câu điền từ vào câu + 4 câu chọn từ khác nhóm (Odd one out).",
             "Grammar: 7 câu hoàn thành câu + 3 câu tìm lỗi sai (Error identification).",
             "Writing: 1 câu hỏi, 1 câu phủ định, 1 câu khẳng định, 2 câu ghép dùng and / but / or."
+        ],
+        tips: [
+            "Mẹo chia thời gian: 50 câu – 60 phút, nhớ quy tắc 'mỗi câu hơn 1 phút một chút'; câu dễ làm trước, câu khó đánh dấu quay lại.",
+            "Mẹo nhớ trọng số: 4 phần chiếm 20% là Vocabulary – Grammar – Listening – Reading; học chắc 4 phần này trước, sau đó củng cố các phần còn lại.",
+            "Mẹo ôn tập: 'Sai đâu, ghi đó' – mỗi câu sai ghi lại chủ điểm và một ví dụ đúng để tránh lặp lỗi."
         ],
         recall: {
             question: "Active Recall: Phần Grammar trong đề thi ENG0001 có tổng cộng bao nhiêu câu và chia thành mấy dạng bài?",
@@ -33,6 +39,13 @@ const THEORY_DATA = [
             "Đề minh họa Q2: chair /tʃ/, cheese /tʃ/, chicken /tʃ/ ≠ school /k/.",
             "Đề minh họa Q3: caps /s/, books /s/, cats /s/ ≠ toys /z/."
         ],
+        tips: [
+            "Mẹo /s/: nhớ câu 'Thời Phong Kiến Phương Tây' = /θ/ /p/ /k/ /f/ /t/ (th, p, k, f, t). Sau các âm vô thanh này, đuôi -s thường đọc /s/.",
+            "Mẹo /ɪz/: nhớ cụm 'Sáu – Xì – Sh – Ch – Gi' để gợi các âm /s, z, ʃ, ʒ, tʃ, dʒ/; sau các âm gió này, đuôi -s/-es đọc /ɪz/. Đây là mẹo gợi nhớ âm, không phải chỉ nhìn chữ cái đầu/cuối.",
+            "Mẹo /z/: ngoài hai nhóm trên, phần lớn nguyên âm và phụ âm hữu thanh còn lại đọc /z/ ở đuôi -s/-es.",
+            "Khi làm bài, đọc âm cuối thành tiếng rồi mới so sánh 4 lựa chọn; đừng chỉ nhìn mặt chữ.",
+            "Nhớ các cặp dễ nhầm: ch trong chair đọc /tʃ/ nhưng school đọc /k/; h câm trong honest/hour; k câm trong knife/know."
+        ],
         recall: {
             question: "Active Recall: Từ 'watches' và 'books' có phần đuôi phát âm lần lượt là gì?",
             answer: "watches phát âm là /ɪz/, books phát âm là /s/",
@@ -50,6 +63,12 @@ const THEORY_DATA = [
             "My father takes a shower every morning before work.",
             "My cousins play chess every Sunday afternoon.",
             "Odd word out: ninth (số thứ tự) khác với forty, sixteen, thirteen (số đếm)."
+        ],
+        tips: [
+            "Mẹo học theo cụm: 'TAKE – MAKE – DO – HAVE – PLAY – GO'. Take a shower/photos/the bus; make the bed; do homework; have breakfast; play chess/football; go swimming.",
+            "Mẹo nhớ nhanh: 'GO + V-ing' (go swimming, jogging, cycling); 'PLAY + môn chơi' (play tennis, chess); 'DO + bài tập/hoạt động' (do homework, yoga).",
+            "Mẹo Odd one out: tìm 3 từ cùng đội, 1 từ lạc đội. Chia đội theo nghĩa hoặc dạng từ: số đếm/số thứ tự, tên nước/quốc tịch.",
+            "Tự kiểm tra bằng cách che phần tiếng Anh: nhìn nghĩa tiếng Việt rồi bật ra cả cụm từ, không học từng từ rời."
         ],
         recall: {
             question: "Active Recall: Điền động từ đúng vào cụm: '_____ a shower' và '_____ chess'?",
@@ -69,6 +88,13 @@ const THEORY_DATA = [
             "Sam has got a new bike. He loves it.",
             "Where is Anna? I want to talk to her. (her là tân ngữ đứng sau giới từ to)"
         ],
+        tips: [
+            "Mẹo This/That: 'THIS – THESE' là gần; 'THAT – THOSE' là xa. 'This/That' đi với một, 'These/Those' đi với nhiều.",
+            "Mẹo nhớ ngôi thứ ba: 'He – She – It: HAS, DOES, thêm S'. Với hiện tại đơn, he/she/it thường đi với V-s/es; phủ định dùng doesn't + V nguyên thể.",
+            "Mẹo CAN: 'Sau CAN, động từ để NGUYÊN' – không thêm -s, không thêm to.",
+            "Mẹo đại từ: 'Đứng trước động từ làm chủ ngữ; đứng sau động từ/giới từ thường là tân ngữ' (I/me, she/her, they/them).",
+            "Mẹo There: 'IS một – ARE nhiều' (There is a book; There are two books)."
+        ],
         recall: {
             question: "Active Recall: Điền 'have got' hoặc 'has got': 'Sam _____ a new bike.'",
             answer: "has got",
@@ -87,6 +113,12 @@ const THEORY_DATA = [
             "My mother always is very happy -> Sửa 'always is' thành 'is always'.",
             "Where time do you usually have dinner? -> Sửa 'Where' thành 'What'."
         ],
+        tips: [
+            "Mẹo MUCH/MANY: 'MANY = đếm được nhiều; MUCH = không đếm được nhiều'. Nhìn danh từ ngay sau chỗ trống trước khi chọn.",
+            "Mẹo vị trí trạng từ: 'TO BE thì theo SAU; động từ thường thì đứng TRƯỚC' – She is always happy; I usually get up early.",
+            "Mẹo từ để hỏi: WHAT TIME hỏi giờ; HOW OLD hỏi tuổi; WHOSE hỏi sở hữu; WHERE hỏi nơi chốn.",
+            "Khi tìm lỗi sai, rà theo thứ tự 'Lượng từ – Trạng từ – Từ hỏi' để không bỏ sót ba bẫy trọng tâm."
+        ],
         recall: {
             question: "Active Recall: Vị trí của trạng từ tần suất (always, usually) đứng trước hay sau động từ 'to be'?",
             answer: "Đứng sau động từ to be (VD: is always)",
@@ -104,6 +136,13 @@ const THEORY_DATA = [
             "My family usually has dinner at seven.",
             "What kind of music do you like?",
             "Mai: I don't like getting up early on Mondays. -> Nam: Neither do I."
+        ],
+        tips: [
+            "Mẹo xếp câu: nhớ công thức 'AI – LÀM GÌ – CÁI GÌ – Ở ĐÂU – KHI NÀO' = S + V + O + Place + Time.",
+            "Mẹo câu hỏi/phủ định: có DOES hoặc DOESN'T thì động từ chính trở về nguyên thể, không giữ -s/-es.",
+            "Mẹo nối câu: AND = thêm ý; BUT = trái ý; OR = lựa chọn; SO = kết quả.",
+            "Mẹo đáp lời: câu trước khẳng định → SO; câu trước phủ định → NEITHER. Nhớ lặp đúng trợ động từ: So do I / Neither do I; So can I / Neither can I.",
+            "Mẹo lời mời: Would you like to + V...? → Yes, I'd love to / I'd love to, thanks."
         ],
         recall: {
             question: "Active Recall: Để đáp lại câu phủ định 'I don't like coffee', ta dùng 'So do I' hay 'Neither do I'?",
