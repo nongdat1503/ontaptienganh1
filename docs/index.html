@@ -179,11 +179,12 @@
                     <option value="fill">Chỉ câu hỏi Điền từ</option>
                 </select>
 
-                <label><strong>Số lượng câu:</strong></label>
+                <label><strong>Cấu trúc đề:</strong></label>
                 <select id="exam-count">
+                    <option value="blueprint50" selected>50 câu chuẩn 7 phần (0.2đ/câu - 60 phút)</option>
                     <option value="20">20 câu (Luyện nhanh - 25 phút)</option>
-                    <option value="40" selected>40 câu (Đề chuẩn không Listening - 50 phút)</option>
-                    <option value="50">50 câu (Full ngân hàng - 60 phút)</option>
+                    <option value="40">40 câu (Rút ngẫu nhiên - 50 phút)</option>
+                    <option value="50">50 câu (Rút ngẫu nhiên - 60 phút)</option>
                 </select>
 
                 <button class="btn btn-primary" onclick="startMockExam()">🚀 Vào phòng thi</button>
@@ -348,25 +349,46 @@ async function syncQuestionsFromSheet() {
                 }
                 return 0;
             };
+            const inferCategory = (item) => {
+                const direct = String(item.category || item.cat || "").trim().toLowerCase();
+                const validCats = ["pronunciation", "vocabulary", "grammar", "listening", "reading", "writing", "communication"];
+                if (validCats.includes(direct)) return direct;
+
+                const hay = `${item.ten_phan || ""} ${item.subType || ""} ${item.section || ""} ${item.explanation || item.exp || item.giai_thich || ""}`.toLowerCase();
+                if (hay.includes("pronunciation") || hay.includes("phát âm")) return "pronunciation";
+                if (hay.includes("vocabulary") || hay.includes("từ vựng")) return "vocabulary";
+                if (hay.includes("grammar") || hay.includes("ngữ pháp") || hay.includes("lỗi sai")) return "grammar";
+                if (hay.includes("listening") || hay.includes("nghe")) return "listening";
+                if (hay.includes("reading") || hay.includes("đọc")) return "reading";
+                if (hay.includes("writing") || hay.includes("viết") || hay.includes("sắp xếp")) return "writing";
+                if (hay.includes("communication") || hay.includes("giao tiếp")) return "communication";
+                return "grammar";
+            };
+
             const normalizedFromSheet = json.questions.map((item, idx) => {
-                const rawOptions = item.options || item.opts || [];
-                const rawAnswer = item.answer !== undefined ? item.answer : item.a;
+                const rawOptions = item.options || item.opts || [item.a, item.b, item.c, item.d].filter(v => v !== undefined);
+                const rawAnswer = item.answer !== undefined ? item.answer : (item.a_ans !== undefined ? item.a_ans : item.dap_an);
                 const opts = parseOptions(rawOptions);
                 const ans = parseAnswer(rawAnswer, opts.length);
+                const promptText = String(item.prompt || item.q || item.cau_hoi || "").trim();
+                const subLabel = String(item.subType || item.section || item.ten_phan || "Google Sheet").trim();
+                const expText = String(item.explanation || item.exp || item.giai_thich || "").trim();
+                const catVal = inferCategory({ ...item, subType: subLabel, explanation: expText });
+
                 return {
                     id: item.id ? `${item.id}-s${idx + 1}` : `sheet-q-${idx + 1}`,
                     type: item.type || "mcq",
-                    category: item.category || "grammar",
-                    subType: item.subType || item.section || "Google Sheet",
+                    category: catVal,
+                    subType: subLabel,
                     passage: item.passage || "",
-                    prompt: item.prompt || item.q || "",
+                    prompt: promptText,
                     options: opts,
                     answer: ans,
                     acceptedAnswers: Array.isArray(item.acceptedAnswers) ? item.acceptedAnswers : [],
                     hint: item.hint || "",
-                    explanation: item.explanation || item.exp || ""
+                    explanation: expText
                 };
-            }).filter(q => q.prompt);
+            }).filter(q => q.prompt && q.prompt.length > 0 && !/^ngân hàng câu hỏi luyện tập tiếng anh 1/i.test(q.prompt));
 
             if (normalizedFromSheet.length > 0) {
                 ACTIVE_QUESTIONS = deduplicateQuestions([...ACTIVE_QUESTIONS, ...normalizedFromSheet]);
@@ -649,17 +671,15 @@ function startMockExam() {
     }
 
     const scopeVal = document.getElementById('exam-scope').value;
-    const count = parseInt(document.getElementById('exam-count').value, 10);
+    const modeVal = document.getElementById('exam-count').value;
+    const isBlueprint50 = (modeVal === 'blueprint50');
+    const count = isBlueprint50 ? 50 : parseInt(modeVal, 10);
 
     let pool = [...ACTIVE_QUESTIONS];
     if (scopeVal === 'mcq') {
         pool = pool.filter(q => q.type === 'mcq');
-        currentExamScopeLabel = `ENG0001 - Trắc nghiệm (${count} câu)`;
     } else if (scopeVal === 'fill') {
         pool = pool.filter(q => q.type === 'fill');
-        currentExamScopeLabel = `ENG0001 - Điền từ (${count} câu)`;
-    } else {
-        currentExamScopeLabel = `ENG0001 - Tổng hợp (${count} câu)`;
     }
 
     if (pool.length === 0) {
@@ -667,8 +687,56 @@ function startMockExam() {
         return;
     }
 
-    const shuffled = shuffleArray(pool);
-    examQuestions = shuffled.slice(0, Math.min(count, shuffled.length));
+    if (isBlueprint50) {
+        const EXAM_BLUEPRINT = [
+            { cat: 'pronunciation', label: 'Pronunciation', quota: 3 },
+            { cat: 'vocabulary',    label: 'Vocabulary',    quota: 10 },
+            { cat: 'grammar',       label: 'Grammar',       quota: 10 },
+            { cat: 'listening',     label: 'Listening',     quota: 10 },
+            { cat: 'reading',       label: 'Reading',       quota: 10 },
+            { cat: 'writing',       label: 'Writing',       quota: 5 },
+            { cat: 'communication', label: 'Communication', quota: 2 }
+        ];
+
+        const pickedIds = new Set();
+        const selected = [];
+        const shortages = [];
+
+        EXAM_BLUEPRINT.forEach(part => {
+            const matched = shuffleArray(pool.filter(q => (q.category || '').toLowerCase() === part.cat));
+            const take = matched.slice(0, part.quota);
+            take.forEach(item => {
+                selected.push(item);
+                pickedIds.add(item.id);
+            });
+            if (take.length < part.quota) {
+                shortages.push(`${part.label}: có ${take.length}/${part.quota}`);
+            }
+        });
+
+        // Nếu thiếu câu ở phần nào (ví dụ Listening chưa có trên Sheet), bù ngẫu nhiên từ phần còn lại để đủ 50 câu
+        if (selected.length < 50) {
+            const leftovers = shuffleArray(pool.filter(q => !pickedIds.has(q.id)));
+            const needed = 50 - selected.length;
+            selected.push(...leftovers.slice(0, needed));
+        }
+
+        examQuestions = selected.slice(0, 50);
+        currentExamScopeLabel = `ENG0001 - Chuẩn 50 câu (0.2đ/câu)`;
+        if (shortages.length > 0) {
+            setTimeout(() => {
+                alert(`Lưu ý ngân hàng hiện tại thiếu câu ở một số phần (${shortages.join(', ')}) nên hệ thống đã tự bù đủ ${examQuestions.length} câu.`);
+            }, 150);
+        }
+    } else {
+        currentExamScopeLabel = scopeVal === 'mcq'
+            ? `ENG0001 - Trắc nghiệm (${count} câu)`
+            : (scopeVal === 'fill'
+                ? `ENG0001 - Điền từ (${count} câu)`
+                : `ENG0001 - Tổng hợp (${count} câu)`);
+        const shuffled = shuffleArray(pool);
+        examQuestions = shuffled.slice(0, Math.min(count, shuffled.length));
+    }
     examUserAnswers = {};
     examSubmitted = false;
     examStartTime = Date.now();
@@ -785,7 +853,8 @@ async function submitMockExam() {
         }
     });
 
-    const score10 = ((correctCount / examQuestions.length) * 10).toFixed(2);
+    const isFiftyScale = (examQuestions.length === 50);
+    const score10 = (isFiftyScale ? (correctCount * 0.2) : ((correctCount / examQuestions.length) * 10)).toFixed(2);
     const resBox = document.getElementById('exam-result-box');
     resBox.style.display = 'block';
     resBox.innerHTML = `
