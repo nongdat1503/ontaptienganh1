@@ -370,6 +370,14 @@ function renderTheory(filterCat = 'all') {
             <ul class="example-list">
                 ${item.examples.map(ex => `<li>${ex}</li>`).join('')}
             </ul>
+            ${item.tips && item.tips.length ? `
+    <div class="tips-box">
+        <h4>💡 MẸO HỌC NHỚ LÂU</h4>
+        <ul>
+            ${item.tips.map(tip => `<li>${tip}</li>`).join('')}
+        </ul>
+    </div>
+` : ''}
             ${item.recall ? `
                 <div class="recall-box">
                     <h4>🧠 ${item.recall.question}</h4>
