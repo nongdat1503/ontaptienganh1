@@ -314,18 +314,43 @@ async function syncQuestionsFromSheet() {
         const json = await res.json();
         if (json.status === "ok" && Array.isArray(json.questions) && json.questions.length > 0) {
             // Chuẩn hóa câu hỏi từ Sheet nếu cần
+            const parseOptions = (rawOpts) => {
+                if (Array.isArray(rawOpts)) return rawOpts;
+                if (typeof rawOpts === "string") {
+                    try {
+                        const parsed = JSON.parse(rawOpts);
+                        if (Array.isArray(parsed)) return parsed;
+                    } catch (_) {}
+                    const sep = rawOpts.includes("||") ? "||" : (rawOpts.includes("|") ? "|" : "\n");
+                    return rawOpts.split(sep).map(s => s.trim()).filter(Boolean);
+                }
+                return [];
+            };
+            const parseAnswer = (rawAns) => {
+                if (typeof rawAns === "number" && !Number.isNaN(rawAns)) return rawAns;
+                if (typeof rawAns === "string") {
+                    const t = rawAns.trim().toUpperCase();
+                    if (["A", "B", "C", "D"].includes(t)) return t.charCodeAt(0) - 65;
+                    const n = parseInt(t, 10);
+                    if (!Number.isNaN(n)) return n;
+                }
+                return 0;
+            };
             const normalizedFromSheet = json.questions.map((item, idx) => {
-                if (item.prompt && (item.options || item.acceptedAnswers)) return item;
+                const rawOptions = item.options || item.opts || [];
+                const rawAnswer = item.answer !== undefined ? item.answer : item.a;
+                const opts = parseOptions(rawOptions);
+                const ans = parseAnswer(rawAnswer);
                 return {
-                    id: item.id || `sheet-q-${idx + 1}`,
+                    id: item.id ? `${item.id}-s${idx + 1}` : `sheet-q-${idx + 1}`,
                     type: item.type || "mcq",
                     category: item.category || "grammar",
                     subType: item.subType || item.section || "Google Sheet",
                     passage: item.passage || "",
                     prompt: item.prompt || item.q || "",
-                    options: item.options || item.opts || [],
-                    answer: typeof item.answer === "number" ? item.answer : (typeof item.a === "number" ? item.a : 0),
-                    acceptedAnswers: item.acceptedAnswers || [],
+                    options: opts,
+                    answer: ans,
+                    acceptedAnswers: Array.isArray(item.acceptedAnswers) ? item.acceptedAnswers : [],
                     hint: item.hint || "",
                     explanation: item.explanation || item.exp || ""
                 };
@@ -470,11 +495,13 @@ function renderQuestionHTML(q, idx, mode) {
 
     let bodyHTML = '';
     if (q.type === 'mcq') {
+        const optsArr = Array.isArray(q.options) ? q.options : [];
         bodyHTML = `
-            <div class="options-list" id="${mode}-opts-${q.id}">
-                ${q.options.map((opt, optIdx) => `
-                    <button class="option-btn" id="${mode}-opt-${q.id}-${optIdx}"
-                        onclick="handleSelectMCQ('${mode}', '${q.id}', ${optIdx})">
+            <div class="options-list" id="${mode}-opts-${idx}">
+                ${optsArr.map((opt, optIdx) => `
+                    <button type="button" class="option-btn" id="${mode}-opt-${idx}-${optIdx}"
+                        data-mode="${mode}" data-qidx="${idx}" data-optidx="${optIdx}"
+                        onclick="handleSelectMCQByIndex('${mode}', ${idx}, ${optIdx})">
                         ${opt}
                     </button>
                 `).join('')}
@@ -506,29 +533,42 @@ function renderQuestionHTML(q, idx, mode) {
     `;
 }
 
-function handleSelectMCQ(mode, qId, selectedIdx) {
-    const q = ACTIVE_QUESTIONS.find(item => item.id === qId);
-    if (!q) return;
+function handleSelectMCQByIndex(mode, qIdx, selectedIdx) {
+    const list = mode === 'exam' ? examQuestions : currentPracticeList;
+    const q = list[qIdx];
+    if (!q || !Array.isArray(q.options)) return;
 
     if (mode === 'prac') {
         q.options.forEach((_, i) => {
-            const btn = document.getElementById(`prac-opt-${qId}-${i}`);
+            const btn = document.getElementById(`prac-opt-${qIdx}-${i}`);
+            if (!btn) return;
             btn.classList.remove('selected', 'correct', 'wrong');
             if (i === q.answer) btn.classList.add('correct');
             else if (i === selectedIdx) btn.classList.add('wrong');
         });
-        const exp = document.getElementById(`prac-exp-${qId}`);
-        exp.classList.add('show');
-        exp.innerHTML = (selectedIdx === q.answer
-            ? `<strong style="color:var(--success)">✅ Chính xác!</strong> `
-            : `<strong style="color:var(--danger)">❌ Chưa đúng!</strong> `) + q.explanation;
+        const exp = document.getElementById(`prac-exp-${q.id}`);
+        if (exp) {
+            exp.classList.add('show');
+            exp.innerHTML = (selectedIdx === q.answer
+                ? `<strong style="color:var(--success)">✅ Chính xác!</strong> `
+                : `<strong style="color:var(--danger)">❌ Chưa đúng!</strong> `) + (q.explanation || '');
+        }
     } else if (mode === 'exam' && !examSubmitted) {
-        examUserAnswers[qId] = selectedIdx;
+        examUserAnswers[q.id] = selectedIdx;
         q.options.forEach((_, i) => {
-            const btn = document.getElementById(`exam-opt-${qId}-${i}`);
+            const btn = document.getElementById(`exam-opt-${qIdx}-${i}`);
+            if (!btn) return;
             btn.classList.toggle('selected', i === selectedIdx);
         });
         updateExamProgress();
+    }
+}
+
+function handleSelectMCQ(mode, qId, selectedIdx) {
+    const list = mode === 'exam' ? examQuestions : currentPracticeList;
+    const qIdx = list.findIndex(item => item.id === qId);
+    if (qIdx !== -1) {
+        handleSelectMCQByIndex(mode, qIdx, selectedIdx);
     }
 }
 
@@ -696,9 +736,12 @@ async function submitMockExam() {
         expEl.classList.add('show');
 
         if (q.type === 'mcq') {
+            const qIdx = examQuestions.indexOf(q);
             const userChoice = examUserAnswers[q.id];
-            q.options.forEach((_, i) => {
-                const btn = document.getElementById(`exam-opt-${q.id}-${i}`);
+            const optsArr = Array.isArray(q.options) ? q.options : [];
+            optsArr.forEach((_, i) => {
+                const btn = document.getElementById(`exam-opt-${qIdx}-${i}`) || document.getElementById(`exam-opt-${q.id}-${i}`);
+                if (!btn) return;
                 btn.disabled = true;
                 if (i === q.answer) btn.classList.add('correct');
                 else if (i === userChoice) btn.classList.add('wrong');
