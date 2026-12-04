@@ -6,6 +6,7 @@
     <title>Ôn Thi Tiếng Anh 1 (ENG0001)</title>
     <link rel="stylesheet" href="style.css">
     <style>
+        /* Bổ sung style cho form thí sinh, badge đồng bộ Sheet & bảng Quản trị */
         .sync-badge {
             display: inline-block;
             padding: 3px 10px;
@@ -97,6 +98,8 @@
 </header>
 
 <main class="container">
+
+    <!-- ==================== TAB 1: LÝ THUYẾT ==================== -->
     <section id="tab-theory" class="tab-section active">
         <div class="card">
             <div class="card-title">📌 Tổng hợp kiến thức trọng tâm & Phương pháp Active Recall</div>
@@ -112,9 +115,11 @@
                 <button class="filter-pill" onclick="filterTheory('writing', this)">Writing & Communication</button>
             </div>
         </div>
+
         <div class="theory-grid" id="theory-container"></div>
     </section>
 
+    <!-- ==================== TAB 2: LUYỆN TẬP ==================== -->
     <section id="tab-practice" class="tab-section">
         <div class="controls-bar">
             <div class="control-group">
@@ -147,6 +152,7 @@
         <div id="practice-container"></div>
     </section>
 
+    <!-- ==================== TAB 3: THI THỬ (ĐẨY KẾT QUẢ LÊN GOOGLE SHEET) ==================== -->
     <section id="tab-exam" class="tab-section">
         <div class="card" id="exam-intro">
             <div class="card-title">📝 Thông tin thí sinh & Phòng Thi Thử Chuẩn ENG0001</div>
@@ -211,6 +217,7 @@
         </div>
     </section>
 
+    <!-- ==================== TAB 4: QUẢN TRỊ XEM ĐIỂM TỪ GOOGLE SHEET ==================== -->
     <section id="tab-admin" class="tab-section">
         <div class="card" id="admin-login-box">
             <div class="card-title">🔐 Đăng nhập Quản trị viên</div>
@@ -257,13 +264,18 @@
             </div>
         </div>
     </section>
+
 </main>
 
 <script src="data-lythuyet.js"></script>
 <script src="data-cauhoi.js"></script>
 <script>
+// ==========================================================================
+// CẤU HÌNH KẾT NỐI GOOGLE APPS SCRIPT (GOOGLE SHEET)
+// ==========================================================================
 const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwWZK2PMFC1rFsFLjwSc7UYqENS4hlmDJwHvLQNOZX--5CZFeng2eMu4lANM-uzIG0y/exec";
 
+// Chuẩn hóa chuỗi so sánh đáp án điền từ
 function normalizeText(str) {
     return (str || "")
         .toLowerCase()
@@ -272,6 +284,7 @@ function normalizeText(str) {
         .trim();
 }
 
+// Lọc trùng câu hỏi theo prompt
 function deduplicateQuestions(list) {
     const seen = new Set();
     return list.filter(q => {
@@ -300,6 +313,7 @@ function updateSyncBadge() {
     }
 }
 
+// Tải câu hỏi bổ sung từ Google Sheet (nếu có tab CauHoi trên Sheet)
 async function syncQuestionsFromSheet() {
     if (!GAS_API_URL || GAS_API_URL.includes("PASTE_YOUR_SCRIPT_ID_HERE")) {
         updateSyncBadge();
@@ -309,6 +323,7 @@ async function syncQuestionsFromSheet() {
         const res = await fetch(`${GAS_API_URL}?action=getQuestions`);
         const json = await res.json();
         if (json.status === "ok" && Array.isArray(json.questions) && json.questions.length > 0) {
+            // Chuẩn hóa câu hỏi từ Sheet nếu cần
             const parseOptions = (rawOpts) => {
                 if (Array.isArray(rawOpts)) return rawOpts;
                 if (typeof rawOpts === "string") {
@@ -321,7 +336,7 @@ async function syncQuestionsFromSheet() {
                 }
                 return [];
             };
-            const parseAnswer = (rawAns, optsLen = 4) => {
+            const parseAnswer = (rawAns, optsLen = 4, expFallback = "") => {
                 const maxIdx = Math.max(0, (optsLen || 4) - 1);
                 const clamp = (idx) => Math.max(0, Math.min(maxIdx, idx));
 
@@ -331,14 +346,21 @@ async function syncQuestionsFromSheet() {
                 }
                 if (typeof rawAns === "string") {
                     const t = rawAns.trim().toUpperCase();
-                    if (["A", "B", "C", "D"].includes(t)) return clamp(t.charCodeAt(0) - 65);
-                    const matchLetter = t.match(/^(?:ĐÁP ÁN\s*|CHỌN\s*|OPTION\s*)?([A-D])\b/);
-                    if (matchLetter) return clamp(matchLetter[1].charCodeAt(0) - 65);
-                    const n = parseInt(t, 10);
-                    if (!Number.isNaN(n)) {
-                        if (n >= 1 && n <= 4) return clamp(n - 1);
-                        return clamp(n);
+                    if (t !== "") {
+                        if (["A", "B", "C", "D"].includes(t)) return clamp(t.charCodeAt(0) - 65);
+                        const matchLetter = t.match(/^(?:ĐÁP ÁN\s*|CHỌN\s*|OPTION\s*)?([A-D])\b/);
+                        if (matchLetter) return clamp(matchLetter[1].charCodeAt(0) - 65);
+                        const n = parseInt(t, 10);
+                        if (!Number.isNaN(n)) {
+                            if (n >= 1 && n <= 4) return clamp(n - 1);
+                            return clamp(n);
+                        }
                     }
+                }
+                // Dự phòng: đọc chữ cái "Chọn A/B/C/D" trong lời giải thích nếu cột đáp án rỗng/lệch tên
+                if (expFallback) {
+                    const mExp = String(expFallback).match(/(?:^|[\s.!?:])(?:chọn|đáp án)\s+([A-D])\b/i);
+                    if (mExp) return clamp(mExp[1].toUpperCase().charCodeAt(0) - 65);
                 }
                 return 0;
             };
@@ -360,12 +382,13 @@ async function syncQuestionsFromSheet() {
 
             const normalizedFromSheet = json.questions.map((item, idx) => {
                 const rawOptions = item.options || item.opts || [item.a, item.b, item.c, item.d].filter(v => v !== undefined);
-                const rawAnswer = item.answer !== undefined ? item.answer : (item.a_ans !== undefined ? item.a_ans : item.dap_an);
+                const rawAnswer = [item.answer, item.a_ans, item.dap_an, item.dapAn, item["Đáp án"], item.correct]
+                    .find(v => v !== undefined && v !== null && String(v).trim() !== "");
                 const opts = parseOptions(rawOptions);
-                const ans = parseAnswer(rawAnswer, opts.length);
                 const promptText = String(item.prompt || item.q || item.cau_hoi || "").trim();
                 const subLabel = String(item.subType || item.section || item.ten_phan || "Google Sheet").trim();
                 const expText = String(item.explanation || item.exp || item.giai_thich || "").trim();
+                const ans = parseAnswer(rawAnswer, opts.length, expText);
                 const catVal = inferCategory({ ...item, subType: subLabel, explanation: expText });
 
                 return {
@@ -395,6 +418,7 @@ async function syncQuestionsFromSheet() {
     updateSyncBadge();
 }
 
+// Chuyển Tab
 function switchTab(tabName, btnEl) {
     document.querySelectorAll('.tab-section').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
@@ -402,6 +426,7 @@ function switchTab(tabName, btnEl) {
     btnEl.classList.add('active');
 }
 
+// ==================== PHẦN 1: LÝ THUYẾT & ACTIVE RECALL ====================
 function renderTheory(filterCat = 'all') {
     const container = document.getElementById('theory-container');
     const items = filterCat === 'all'
@@ -410,13 +435,24 @@ function renderTheory(filterCat = 'all') {
 
     container.innerHTML = items.map(item => `
         <div class="card">
-            <div style="margin-bottom: 8px;"><span class="badge">${item.badge}</span></div>
+            <div style="margin-bottom: 8px;">
+                <span class="badge">${item.badge}</span>
+            </div>
             <div class="card-title">${item.title}</div>
             <p>${item.summary}</p>
             <pre class="formula-box">${item.formula}</pre>
             <div><strong>Ví dụ thực tế từ đề thi:</strong></div>
-            <ul class="example-list">${item.examples.map(ex => `<li>${ex}</li>`).join('')}</ul>
-            ${item.tips && item.tips.length ? `<div class="tips-box"><h4>💡 MẸO HỌC NHỚ LÂU</h4><ul>${item.tips.map(tip => `<li>${tip}</li>`).join('')}</ul></div>` : ''}
+            <ul class="example-list">
+                ${item.examples.map(ex => `<li>${ex}</li>`).join('')}
+            </ul>
+            ${item.tips && item.tips.length ? `
+    <div class="tips-box">
+        <h4>💡 MẸO HỌC NHỚ LÂU</h4>
+        <ul>
+            ${item.tips.map(tip => `<li>${tip}</li>`).join('')}
+        </ul>
+    </div>
+` : ''}
             ${item.recall ? `
                 <div class="recall-box">
                     <h4>🧠 ${item.recall.question}</h4>
@@ -442,14 +478,21 @@ function checkRecall(id) {
     const item = ACTIVE_THEORY.find(t => t.id === id);
     const userVal = normalizeText(document.getElementById('recall-input-' + id).value);
     const fb = document.getElementById('recall-feedback-' + id);
+
     if (!userVal) {
         fb.style.color = '#b45309';
         fb.textContent = '⚠️ Bạn hãy nhập câu trả lời trước khi kiểm tra nhé!';
         return;
     }
+
     const matched = item.recall.keywords.every(kw => userVal.includes(normalizeText(kw)));
-    fb.style.color = matched ? '#16a34a' : '#dc2626';
-    fb.textContent = (matched ? '✅ Chính xác! Đáp án chuẩn: ' : '❌ Chưa khớp hoàn toàn. Gợi ý/Đáp án chuẩn: ') + item.recall.answer;
+    if (matched) {
+        fb.style.color = '#16a34a';
+        fb.textContent = '✅ Chính xác! Đáp án chuẩn: ' + item.recall.answer;
+    } else {
+        fb.style.color = '#dc2626';
+        fb.textContent = '❌ Chưa khớp hoàn toàn. Gợi ý/Đáp án chuẩn: ' + item.recall.answer;
+    }
 }
 
 function showRecallAnswer(id) {
@@ -459,20 +502,30 @@ function showRecallAnswer(id) {
     fb.textContent = '💡 Đáp án: ' + item.recall.answer;
 }
 
+// ==================== PHẦN 2: LUYỆN TẬP (TRẮC NGHIỆM & ĐIỀN TỪ) ====================
 let currentPracticeList = [...ACTIVE_QUESTIONS];
 
 function renderPractice() {
     const cat = document.getElementById('prac-category').value;
     const qType = document.getElementById('prac-type').value;
-    currentPracticeList = ACTIVE_QUESTIONS.filter(q => (cat === 'all' || q.category === cat) && (qType === 'all' || q.type === qType));
+
+    currentPracticeList = ACTIVE_QUESTIONS.filter(q => {
+        const matchCat = (cat === 'all' || q.category === cat);
+        const matchType = (qType === 'all' || q.type === qType);
+        return matchCat && matchType;
+    });
+
     const mcqCount = currentPracticeList.filter(q => q.type === 'mcq').length;
     const fillCount = currentPracticeList.filter(q => q.type === 'fill').length;
-    document.getElementById('practice-stats').textContent = `Hiển thị ${currentPracticeList.length} câu hỏi (${mcqCount} trắc nghiệm, ${fillCount} câu hỏi điền từ)`;
+    document.getElementById('practice-stats').textContent =
+        `Hiển thị ${currentPracticeList.length} câu hỏi (${mcqCount} trắc nghiệm, ${fillCount} câu hỏi điền từ)`;
+
     const container = document.getElementById('practice-container');
     if (currentPracticeList.length === 0) {
         container.innerHTML = `<div class="card">Không có câu hỏi nào phù hợp với bộ lọc hiện tại.</div>`;
         return;
     }
+
     container.innerHTML = currentPracticeList.map((q, idx) => renderQuestionHTML(q, idx, 'prac')).join('');
 }
 
@@ -481,28 +534,63 @@ function shufflePractice() {
         const j = Math.floor(Math.random() * (i + 1));
         [currentPracticeList[i], currentPracticeList[j]] = [currentPracticeList[j], currentPracticeList[i]];
     }
-    document.getElementById('practice-container').innerHTML = currentPracticeList.map((q, idx) => renderQuestionHTML(q, idx, 'prac')).join('');
+    const container = document.getElementById('practice-container');
+    container.innerHTML = currentPracticeList.map((q, idx) => renderQuestionHTML(q, idx, 'prac')).join('');
 }
 
 function renderQuestionHTML(q, idx, mode) {
-    const typeBadge = q.type === 'fill' ? `<span class="badge badge-warn">✍️ Điền từ / Viết câu</span>` : `<span class="badge">🔘 Trắc nghiệm</span>`;
+    const typeBadge = q.type === 'fill'
+        ? `<span class="badge badge-warn">✍️ Điền từ / Viết câu</span>`
+        : `<span class="badge">🔘 Trắc nghiệm</span>`;
+
     let bodyHTML = '';
     if (q.type === 'mcq') {
         const optsArr = Array.isArray(q.options) ? q.options : [];
-        bodyHTML = `<div class="options-list" id="${mode}-opts-${idx}">${optsArr.map((opt, optIdx) => {
-            if (opt === undefined || opt === null || String(opt).trim() === '') return '';
-            return `<button type="button" class="option-btn" id="${mode}-opt-${idx}-${optIdx}" data-mode="${mode}" data-qidx="${idx}" data-optidx="${optIdx}" onclick="handleSelectMCQByIndex('${mode}', ${idx}, ${optIdx})">${opt}</button>`;
-        }).join('')}</div>`;
+        bodyHTML = `
+            <div class="options-list" id="${mode}-opts-${idx}">
+                ${optsArr.map((opt, optIdx) => {
+                    if (opt === undefined || opt === null || String(opt).trim() === '') return '';
+                    return `
+                    <button type="button" class="option-btn" id="${mode}-opt-${idx}-${optIdx}"
+                        data-mode="${mode}" data-qidx="${idx}" data-optidx="${optIdx}"
+                        onclick="handleSelectMCQByIndex('${mode}', ${idx}, ${optIdx})">
+                        ${opt}
+                    </button>
+                `;
+                }).join('')}
+            </div>
+        `;
     } else {
-        bodyHTML = `<div class="fill-container"><input type="text" class="fill-input" id="${mode}-fill-${q.id}" placeholder="Nhập câu trả lời của bạn..." onkeydown="if(event.key==='Enter' && '${mode}'==='prac') checkSingleFill('${q.id}')">${mode === 'prac' ? `<button class="btn btn-primary" onclick="checkSingleFill('${q.id}')">Kiểm tra</button>` : ''}</div>${q.hint && mode === 'prac' ? `<div class="hint-text" style="margin-top:6px;">💡 Gợi ý: ${q.hint}</div>` : ''}`;
+        bodyHTML = `
+            <div class="fill-container">
+                <input type="text" class="fill-input" id="${mode}-fill-${q.id}"
+                    placeholder="Nhập câu trả lời của bạn..."
+                    onkeydown="if(event.key==='Enter' && '${mode}'==='prac') checkSingleFill('${q.id}')">
+                ${mode === 'prac' ? `<button class="btn btn-primary" onclick="checkSingleFill('${q.id}')">Kiểm tra</button>` : ''}
+            </div>
+            ${q.hint && mode === 'prac' ? `<div class="hint-text" style="margin-top:6px;">💡 Gợi ý: ${q.hint}</div>` : ''}
+        `;
     }
-    return `<div class="question-card" id="${mode}-card-${q.id}"><div class="q-header"><span class="q-num">Câu ${idx + 1} • ${q.subType}</span>${typeBadge}</div>${q.passage ? `<div class="passage-box">${q.passage}</div>` : ''}<div class="q-prompt">${q.prompt}</div>${bodyHTML}<div class="explanation-box" id="${mode}-exp-${q.id}"></div></div>`;
+
+    return `
+        <div class="question-card" id="${mode}-card-${q.id}">
+            <div class="q-header">
+                <span class="q-num">Câu ${idx + 1} • ${q.subType}</span>
+                ${typeBadge}
+            </div>
+            ${q.passage ? `<div class="passage-box">${q.passage}</div>` : ''}
+            <div class="q-prompt">${q.prompt}</div>
+            ${bodyHTML}
+            <div class="explanation-box" id="${mode}-exp-${q.id}"></div>
+        </div>
+    `;
 }
 
 function handleSelectMCQByIndex(mode, qIdx, selectedIdx) {
     const list = mode === 'exam' ? examQuestions : currentPracticeList;
     const q = list[qIdx];
     if (!q || !Array.isArray(q.options)) return;
+
     if (mode === 'prac') {
         q.options.forEach((_, i) => {
             const btn = document.getElementById(`prac-opt-${qIdx}-${i}`);
@@ -514,15 +602,26 @@ function handleSelectMCQByIndex(mode, qIdx, selectedIdx) {
         const exp = document.getElementById(`prac-exp-${q.id}`);
         if (exp) {
             exp.classList.add('show');
-            exp.innerHTML = (selectedIdx === q.answer ? `<strong style="color:var(--success)">✅ Chính xác!</strong> ` : `<strong style="color:var(--danger)">❌ Chưa đúng!</strong> `) + (q.explanation || '');
+            exp.innerHTML = (selectedIdx === q.answer
+                ? `<strong style="color:var(--success)">✅ Chính xác!</strong> `
+                : `<strong style="color:var(--danger)">❌ Chưa đúng!</strong> `) + (q.explanation || '');
         }
     } else if (mode === 'exam' && !examSubmitted) {
         examUserAnswers[q.id] = selectedIdx;
         q.options.forEach((_, i) => {
             const btn = document.getElementById(`exam-opt-${qIdx}-${i}`);
-            if (btn) btn.classList.toggle('selected', i === selectedIdx);
+            if (!btn) return;
+            btn.classList.toggle('selected', i === selectedIdx);
         });
         updateExamProgress();
+    }
+}
+
+function handleSelectMCQ(mode, qId, selectedIdx) {
+    const list = mode === 'exam' ? examQuestions : currentPracticeList;
+    const qIdx = list.findIndex(item => item.id === qId);
+    if (qIdx !== -1) {
+        handleSelectMCQByIndex(mode, qIdx, selectedIdx);
     }
 }
 
@@ -531,16 +630,21 @@ function checkSingleFill(qId) {
     const inputEl = document.getElementById(`prac-fill-${qId}`);
     const expEl = document.getElementById(`prac-exp-${qId}`);
     const userAns = normalizeText(inputEl.value);
+
     if (!userAns) {
         expEl.classList.add('show');
         expEl.innerHTML = `<strong style="color:#b45309">⚠️ Vui lòng nhập đáp án vào ô trống!</strong>`;
         return;
     }
+
     const isCorrect = q.acceptedAnswers.some(ans => normalizeText(ans) === userAns);
     inputEl.classList.remove('correct', 'wrong');
     inputEl.classList.add(isCorrect ? 'correct' : 'wrong');
+
     expEl.classList.add('show');
-    expEl.innerHTML = (isCorrect ? `<strong style="color:var(--success)">✅ Chính xác!</strong> ` : `<strong style="color:var(--danger)">❌ Chưa đúng!</strong> Đáp án chuẩn: <strong>${q.acceptedAnswers[0]}</strong>. `) + q.explanation;
+    expEl.innerHTML = (isCorrect
+        ? `<strong style="color:var(--success)">✅ Chính xác!</strong> `
+        : `<strong style="color:var(--danger)">❌ Chưa đúng!</strong> Đáp án chuẩn: <strong>${q.acceptedAnswers[0]}</strong>. `) + q.explanation;
 }
 
 function checkAllPractice() {
@@ -553,8 +657,15 @@ function checkAllPractice() {
     alert('Đã chấm tất cả các câu điền từ bạn đã nhập! Với câu trắc nghiệm, bạn chỉ cần bấm trực tiếp vào đáp án để xem kết quả ngay.');
 }
 
-let examQuestions = [], examUserAnswers = {}, examTimerInterval = null, examSubmitted = false, examStartTime = null;
-let currentStudentName = "", currentStudentClass = "", currentExamScopeLabel = "";
+// ==================== PHẦN 3: THI THỬ & ĐẨY KẾT QUẢ LÊN GOOGLE SHEET ====================
+let examQuestions = [];
+let examUserAnswers = {};
+let examTimerInterval = null;
+let examSubmitted = false;
+let examStartTime = null;
+let currentStudentName = "";
+let currentStudentClass = "";
+let currentExamScopeLabel = "";
 
 function shuffleArray(arr) {
     const copy = [...arr];
@@ -568,19 +679,24 @@ function shuffleArray(arr) {
 function startMockExam() {
     const fullName = document.getElementById('student-name').value.trim();
     const studentClass = document.getElementById('student-class').value.trim();
+
     if (!fullName) {
         alert('Vui lòng nhập Họ và tên thí sinh trước khi vào phòng thi!');
         document.getElementById('student-name').focus();
         return;
     }
+
     const scopeVal = document.getElementById('exam-scope').value;
     const modeVal = document.getElementById('exam-count').value;
     const isBlueprint50 = (modeVal === 'blueprint50');
     const count = isBlueprint50 ? 50 : parseInt(modeVal, 10);
 
     let pool = [...ACTIVE_QUESTIONS];
-    if (scopeVal === 'mcq') pool = pool.filter(q => q.type === 'mcq');
-    else if (scopeVal === 'fill') pool = pool.filter(q => q.type === 'fill');
+    if (scopeVal === 'mcq') {
+        pool = pool.filter(q => q.type === 'mcq');
+    } else if (scopeVal === 'fill') {
+        pool = pool.filter(q => q.type === 'fill');
+    }
 
     if (pool.length === 0) {
         alert('Không có câu hỏi nào trong phạm vi bạn chọn!');
@@ -597,6 +713,7 @@ function startMockExam() {
             { cat: 'writing',       label: 'Writing',       quota: 5 },
             { cat: 'communication', label: 'Communication', quota: 2 }
         ];
+
         const pickedIds = new Set();
         const selected = [];
         const shortages = [];
@@ -604,32 +721,48 @@ function startMockExam() {
         EXAM_BLUEPRINT.forEach(part => {
             const matched = shuffleArray(pool.filter(q => (q.category || '').toLowerCase() === part.cat));
             const take = matched.slice(0, part.quota);
-            take.forEach(item => { selected.push(item); pickedIds.add(item.id); });
-            if (take.length < part.quota) shortages.push(`${part.label}: có ${take.length}/${part.quota}`);
+            take.forEach(item => {
+                selected.push(item);
+                pickedIds.add(item.id);
+            });
+            if (take.length < part.quota) {
+                shortages.push(`${part.label}: có ${take.length}/${part.quota}`);
+            }
         });
 
+        // Nếu thiếu câu ở phần nào (ví dụ Listening chưa có trên Sheet), bù ngẫu nhiên từ phần còn lại để đủ 50 câu
         if (selected.length < 50) {
             const leftovers = shuffleArray(pool.filter(q => !pickedIds.has(q.id)));
-            selected.push(...leftovers.slice(0, 50 - selected.length));
+            const needed = 50 - selected.length;
+            selected.push(...leftovers.slice(0, needed));
         }
 
         examQuestions = selected.slice(0, 50);
         currentExamScopeLabel = `ENG0001 - Chuẩn 50 câu (0.2đ/câu)`;
         if (shortages.length > 0) {
-            setTimeout(() => alert(`Lưu ý ngân hàng hiện tại thiếu câu ở một số phần (${shortages.join(', ')}) nên hệ thống đã tự bù đủ ${examQuestions.length} câu.`), 150);
+            setTimeout(() => {
+                alert(`Lưu ý ngân hàng hiện tại thiếu câu ở một số phần (${shortages.join(', ')}) nên hệ thống đã tự bù đủ ${examQuestions.length} câu.`);
+            }, 150);
         }
     } else {
-        currentExamScopeLabel = scopeVal === 'mcq' ? `ENG0001 - Trắc nghiệm (${count} câu)` : (scopeVal === 'fill' ? `ENG0001 - Điền từ (${count} câu)` : `ENG0001 - Tổng hợp (${count} câu)`);
-        examQuestions = shuffleArray(pool).slice(0, Math.min(count, pool.length));
+        currentExamScopeLabel = scopeVal === 'mcq'
+            ? `ENG0001 - Trắc nghiệm (${count} câu)`
+            : (scopeVal === 'fill'
+                ? `ENG0001 - Điền từ (${count} câu)`
+                : `ENG0001 - Tổng hợp (${count} câu)`);
+        const shuffled = shuffleArray(pool);
+        examQuestions = shuffled.slice(0, Math.min(count, shuffled.length));
     }
-
     examUserAnswers = {};
     examSubmitted = false;
     examStartTime = Date.now();
     currentStudentName = fullName;
     currentStudentClass = studentClass;
 
-    document.getElementById('running-student-info').textContent = studentClass ? `${fullName} (${studentClass})` : fullName;
+    document.getElementById('running-student-info').textContent = studentClass
+        ? `${fullName} (${studentClass})`
+        : fullName;
+
     document.getElementById('exam-intro').style.display = 'none';
     document.getElementById('exam-workspace').style.display = 'block';
     document.getElementById('exam-result-box').style.display = 'none';
@@ -637,13 +770,19 @@ function startMockExam() {
     const bottomBtn = document.getElementById('btn-submit-exam-bottom');
     if (bottomBtn) bottomBtn.style.display = 'inline-flex';
 
-    document.getElementById('exam-questions-container').innerHTML = examQuestions.map((q, idx) => renderQuestionHTML(q, idx, 'exam')).join('');
+    const container = document.getElementById('exam-questions-container');
+    container.innerHTML = examQuestions.map((q, idx) => renderQuestionHTML(q, idx, 'exam')).join('');
+
     examQuestions.forEach(q => {
         if (q.type === 'fill') {
             const inp = document.getElementById(`exam-fill-${q.id}`);
-            inp.addEventListener('input', () => { examUserAnswers[q.id] = inp.value; updateExamProgress(); });
+            inp.addEventListener('input', () => {
+                examUserAnswers[q.id] = inp.value;
+                updateExamProgress();
+            });
         }
     });
+
     updateExamProgress();
 
     let secondsLeft = count === 20 ? 25 * 60 : (count === 40 ? 50 * 60 : 60 * 60);
@@ -661,7 +800,9 @@ function startMockExam() {
 }
 
 function updateTimerUI(sec) {
-    document.getElementById('exam-timer').textContent = `${Math.floor(sec / 60).toString().padStart(2, '0')}:${(sec % 60).toString().padStart(2, '0')}`;
+    const m = Math.floor(sec / 60).toString().padStart(2, '0');
+    const s = (sec % 60).toString().padStart(2, '0');
+    document.getElementById('exam-timer').textContent = `${m}:${s}`;
 }
 
 function updateExamProgress() {
@@ -678,7 +819,9 @@ function updateExamProgress() {
 }
 
 function confirmSubmitExam() {
-    if (confirm('Bạn có chắc chắn muốn nộp bài kiểm tra và lưu điểm lên Google Sheet không?')) submitMockExam();
+    if (confirm('Bạn có chắc chắn muốn nộp bài kiểm tra và lưu điểm lên Google Sheet không?')) {
+        submitMockExam();
+    }
 }
 
 async function submitMockExam() {
@@ -691,22 +834,25 @@ async function submitMockExam() {
 
     const elapsedSec = Math.max(1, Math.round((Date.now() - examStartTime) / 1000));
     const durationStr = `${Math.floor(elapsedSec / 60)}p ${elapsedSec % 60}s`;
+
     let correctCount = 0;
 
     examQuestions.forEach(q => {
         const expEl = document.getElementById(`exam-exp-${q.id}`);
         expEl.classList.add('show');
+
         if (q.type === 'mcq') {
             const qIdx = examQuestions.indexOf(q);
             const userChoice = examUserAnswers[q.id];
             const optsArr = Array.isArray(q.options) ? q.options : [];
             optsArr.forEach((_, i) => {
-                const btn = document.getElementById(`exam-opt-${qIdx}-${i}`);
+                const btn = document.getElementById(`exam-opt-${qIdx}-${i}`) || document.getElementById(`exam-opt-${q.id}-${i}`);
                 if (!btn) return;
                 btn.disabled = true;
                 if (i === q.answer) btn.classList.add('correct');
                 else if (i === userChoice) btn.classList.add('wrong');
             });
+
             if (userChoice === q.answer) {
                 correctCount++;
                 expEl.innerHTML = `<strong style="color:var(--success)">✅ Đúng!</strong> ${q.explanation}`;
@@ -718,6 +864,7 @@ async function submitMockExam() {
             inp.disabled = true;
             const userText = normalizeText(inp.value);
             const isRight = userText && q.acceptedAnswers.some(ans => normalizeText(ans) === userText);
+
             if (isRight) {
                 correctCount++;
                 inp.classList.add('correct');
@@ -729,18 +876,30 @@ async function submitMockExam() {
         }
     });
 
-    const score10 = (examQuestions.length === 50 ? (correctCount * 0.2) : ((correctCount / examQuestions.length) * 10)).toFixed(2);
+    const isFiftyScale = (examQuestions.length === 50);
+    const score10 = (isFiftyScale ? (correctCount * 0.2) : ((correctCount / examQuestions.length) * 10)).toFixed(2);
     const resBox = document.getElementById('exam-result-box');
     resBox.style.display = 'block';
     resBox.innerHTML = `
         <h2>🎉 Kết quả của ${currentStudentName}: ${score10} / 10 điểm</h2>
-        <p style="font-size: 1.02rem; margin-bottom: 6px;">Số câu đúng: <strong>${correctCount} / ${examQuestions.length}</strong> câu • Thời gian làm bài: <strong>${durationStr}</strong></p>
-        <p id="sheet-save-status" style="font-weight: 700; color: #2563eb; margin-bottom: 14px;">⏳ Đang gửi kết quả lên Google Sheet...</p>
+        <p style="font-size: 1.02rem; margin-bottom: 6px;">
+            Số câu đúng: <strong>${correctCount} / ${examQuestions.length}</strong> câu • Thời gian làm bài: <strong>${durationStr}</strong>
+        </p>
+        <p id="sheet-save-status" style="font-weight: 700; color: #2563eb; margin-bottom: 14px;">
+            ⏳ Đang gửi kết quả lên Google Sheet...
+        </p>
         <button class="btn btn-primary" onclick="resetMockExam()">🔄 Làm đề thi mới</button>
     `;
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
+    // Đẩy dữ liệu kết quả lên Google Sheet qua Apps Script
     const statusEl = document.getElementById('sheet-save-status');
+    if (!GAS_API_URL || GAS_API_URL.includes("PASTE_YOUR_SCRIPT_ID_HERE")) {
+        statusEl.textContent = "⚠️ Chưa cấu hình URL Google Apps Script nên kết quả chỉ hiển thị trên trình duyệt.";
+        statusEl.style.color = "#d97706";
+        return;
+    }
+
     try {
         const response = await fetch(GAS_API_URL, {
             method: "POST",
@@ -749,17 +908,22 @@ async function submitMockExam() {
                 fullName: currentStudentName,
                 studentClass: currentStudentClass,
                 scope: currentExamScopeLabel,
-                correctCount,
+                correctCount: correctCount,
                 totalQuestions: examQuestions.length,
                 score: score10,
                 duration: durationStr
             })
         });
         const resJson = await response.json();
-        statusEl.textContent = resJson.status === "ok" ? "✅ Đã lưu kết quả lên hệ thống Google Sheet thành công!" : "❌ Lỗi lưu điểm trên Sheet: " + (resJson.message || "Không xác định");
-        statusEl.style.color = resJson.status === "ok" ? "#16a34a" : "#dc2626";
+        if (resJson.status === "ok") {
+            statusEl.textContent = "✅ Đã lưu kết quả lên hệ thống Google Sheet thành công!";
+            statusEl.style.color = "#16a34a";
+        } else {
+            statusEl.textContent = "❌ Lỗi lưu điểm trên Sheet: " + (resJson.message || "Không xác định");
+            statusEl.style.color = "#dc2626";
+        }
     } catch (err) {
-        statusEl.textContent = "❌ Không thể kết nối máy chủ Google Sheet để lưu điểm.";
+        statusEl.textContent = "❌ Không thể kết nối máy chủ Google Sheet để lưu điểm. Kiểm tra lại mạng hoặc quyền Web App.";
         statusEl.style.color = "#dc2626";
     }
 }
@@ -769,14 +933,24 @@ function resetMockExam() {
     document.getElementById('exam-intro').style.display = 'block';
 }
 
-let currentAdminPass = "", cachedAdminResults = [];
+// ==================== PHẦN 4: QUẢN TRỊ XEM BẢNG ĐIỂM TỪ GOOGLE SHEET ====================
+let currentAdminPass = "";
+let cachedAdminResults = [];
 
 async function fetchAdminResults(password) {
     const msgEl = document.getElementById('admin-msg');
+    if (!GAS_API_URL || GAS_API_URL.includes("PASTE_YOUR_SCRIPT_ID_HERE")) {
+        msgEl.textContent = "Bạn chưa cấu hình biến GAS_API_URL trong index.html!";
+        return;
+    }
     msgEl.style.color = "#2563eb";
     msgEl.textContent = "⏳ Đang xác thực và tải bảng điểm từ Google Sheet...";
+
     try {
-        const res = await fetch(GAS_API_URL, { method: "POST", body: JSON.stringify({ action: "getResults", password }) });
+        const res = await fetch(GAS_API_URL, {
+            method: "POST",
+            body: JSON.stringify({ action: "getResults", password: password })
+        });
         const json = await res.json();
         if (json.status === "unauthorized") {
             msgEl.style.color = "#dc2626";
@@ -790,6 +964,9 @@ async function fetchAdminResults(password) {
             document.getElementById('admin-login-box').style.display = 'none';
             document.getElementById('admin-dashboard').style.display = 'block';
             renderAdminTable(cachedAdminResults);
+        } else {
+            msgEl.style.color = "#dc2626";
+            msgEl.textContent = "Lỗi: " + (json.message || "Không tải được dữ liệu");
         }
     } catch (err) {
         msgEl.style.color = "#dc2626";
@@ -800,27 +977,57 @@ async function fetchAdminResults(password) {
 function renderAdminTable(rows) {
     const tbody = document.getElementById('admin-table-body');
     document.getElementById('admin-summary-text').textContent = `Tổng số lượt nộp bài: ${rows.length}`;
-    if (!rows.length) {
+    if (rows.length === 0) {
         tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color: var(--text-muted);">Chưa có thí sinh nào nộp bài trên Google Sheet.</td></tr>`;
         return;
     }
-    tbody.innerHTML = rows.map((r, i) => `<tr><td>${i + 1}</td><td>${r[0] || ''}</td><td><strong>${r[1] || ''}</strong></td><td>${r[2] || '-'}</td><td>${r[3] || ''}</td><td>${r[4]}/${r[5]}</td><td><strong style="color: var(--primary-dark);">${r[6]}</strong></td><td>${r[7] || ''}</td></tr>`).join('');
+    tbody.innerHTML = rows.map((r, i) => `
+        <tr>
+            <td>${i + 1}</td>
+            <td>${r[0] || ''}</td>
+            <td><strong>${r[1] || ''}</strong></td>
+            <td>${r[2] || '-'}</td>
+            <td>${r[3] || ''}</td>
+            <td>${r[4]}/${r[5]}</td>
+            <td><strong style="color: var(--primary-dark);">${r[6]}</strong></td>
+            <td>${r[7] || ''}</td>
+        </tr>
+    `).join('');
 }
 
-function loginAdmin() { const pass = document.getElementById('admin-password').value; if (pass) fetchAdminResults(pass); }
-function refreshAdminResults() { if (currentAdminPass) fetchAdminResults(currentAdminPass); }
-function logoutAdmin() { currentAdminPass = ""; document.getElementById('admin-password').value = ""; document.getElementById('admin-dashboard').style.display = 'none'; document.getElementById('admin-login-box').style.display = 'block'; }
+function loginAdmin() {
+    const pass = document.getElementById('admin-password').value;
+    if (!pass) return;
+    fetchAdminResults(pass);
+}
+
+function refreshAdminResults() {
+    if (currentAdminPass) fetchAdminResults(currentAdminPass);
+}
+
+function logoutAdmin() {
+    currentAdminPass = "";
+    document.getElementById('admin-password').value = "";
+    document.getElementById('admin-dashboard').style.display = 'none';
+    document.getElementById('admin-login-box').style.display = 'block';
+}
+
 function exportAdminCSV() {
     if (!cachedAdminResults.length) return alert("Không có dữ liệu để xuất!");
     const header = ["ThoiGian", "HoTen", "Lop_MaSV", "PhamVi", "SoCauDung", "TongCau", "DiemSo", "ThoiGianLam"];
-    const csvRows = [header.join(","), ...cachedAdminResults.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))];
+    const csvRows = [
+        header.join(","),
+        ...cachedAdminResults.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))
+    ];
     const blob = new Blob(["\uFEFF" + csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = "Bang_Diem_Tieng_Anh_1_ENG0001.csv";
     a.click();
 }
 
+// Khởi tạo giao diện ban đầu
 renderTheory('all');
 renderPractice();
 syncQuestionsFromSheet();
